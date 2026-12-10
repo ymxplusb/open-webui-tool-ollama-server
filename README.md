@@ -156,7 +156,14 @@ WebUI until the `firewall` step has run; `all` runs it before `verify`.
 as `files/wazuh-api.crt` (`openssl s_client -connect <wazuh>:55000 </dev/null | openssl x509 > files/wazuh-api.crt`,
 then compare its fingerprint with the one on the manager) so the bridge pins it.
 
-**After the GPU driver step asks for a reboot:** `sudo reboot`, then `sudo ./install.sh gpu ollama kokoro parakeet verify`.
+**The GPU step usually stops for a reboot (exit code 3).** Ubuntu ships the NVIDIA module prebuilt only for recent
+kernels, so on a VM cloned from an older template the step installs the current kernel with the matching module and
+stops the run. That is deliberate: continuing would let Ollama's own installer find an NVIDIA card with no working
+driver and add NVIDIA's `cuda-drivers` on top. `sudo reboot`, then `sudo ./install.sh all` again.
+
+**No GPUs yet?** (still in the server this host replaces) `tests/gpu-sim/` simulates them from a capture of that
+server, runs the real GPU path here (driver packages resolved by apt, the reboot stop, CUDA builds, units, exporter)
+and compares the result with the old server. See [tests/gpu-sim/README.md](tests/gpu-sim/README.md).
 
 ## 4. Connect Open WebUI
 

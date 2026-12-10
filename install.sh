@@ -147,11 +147,21 @@ s_gpu() {
   if nvidia-smi >/dev/null 2>&1; then
     log "driver already loaded: $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader | paste -sd'; ')"; return 0
   fi
-  apt-get install -y -q "nvidia-headless-no-dkms-${NVIDIA_DRIVER}-server-open" "nvidia-utils-${NVIDIA_DRIVER}-server" \
-    "linux-modules-nvidia-${NVIDIA_DRIVER}-server-open-generic" "linux-modules-nvidia-${NVIDIA_DRIVER}-server-open-$(uname -r)" >/dev/null
+  # Ubuntu ships prebuilt (signed) modules only for recent kernels. linux-generic + the -generic module meta keep the
+  # kernel and the module in step; the module for the RUNNING kernel is added only when the archive still has it
+  # (a VM cloned from an older template usually runs a kernel it no longer does).
+  local pk=("nvidia-headless-no-dkms-${NVIDIA_DRIVER}-server-open" "nvidia-utils-${NVIDIA_DRIVER}-server"
+            "linux-generic" "linux-modules-nvidia-${NVIDIA_DRIVER}-server-open-generic")
+  local running="linux-modules-nvidia-${NVIDIA_DRIVER}-server-open-$(uname -r)"
+  apt-cache show "$running" >/dev/null 2>&1 && pk+=("$running")
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${pk[@]}" >/dev/null || die "NVIDIA driver packages did not install"
   systemctl enable nvidia-persistenced >/dev/null 2>&1 || true
-  if modprobe nvidia 2>/dev/null && nvidia-smi >/dev/null 2>&1; then log "driver loaded: $(nvidia-smi -L | paste -sd'; ')"
-  else log "driver installed - REBOOT, then run: sudo ./install.sh gpu ollama kokoro parakeet verify"; fi
+  if modprobe nvidia 2>/dev/null && nvidia-smi >/dev/null 2>&1; then log "driver loaded: $(nvidia-smi -L | paste -sd'; ')"; return 0; fi
+  # Stop here: continuing would let Ollama's installer see an NVIDIA card without a working driver and add NVIDIA's
+  # cuda-drivers stack on top of this one.
+  log "driver ${NVIDIA_DRIVER} installed for kernel $(ls /lib/modules | sort -V | tail -1) (running $(uname -r))"
+  log "REBOOT, then run: sudo ./install.sh all   (steps already done are skipped or re-applied safely)"
+  exit 3
 }
 
 s_ollama() {

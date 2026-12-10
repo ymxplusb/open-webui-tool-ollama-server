@@ -1,0 +1,10 @@
+#!/bin/bash
+# gpu-sim: "install" runs the real apt-get --simulate (every package must resolve on THIS host); nothing is installed
+ST=${GPUSIM_STATE:?}
+if [[ " $* " == *" install "* ]]; then
+  pk=(); for a in "$@"; do case "$a" in -*|install) ;; *) pk+=("$a");; esac; done
+  printf '%s\n' "${pk[@]}" >> "$ST/apt-requested"
+  if /usr/bin/apt-get install -s -y "${pk[@]}" >> "$ST/apt-sim.txt" 2>&1; then touch "$ST/apt-ok"; exit 0; fi
+  tail -5 "$ST/apt-sim.txt" >&2; exit 100
+fi
+exec /usr/bin/apt-get "$@"

@@ -1,0 +1,8 @@
+#!/bin/bash
+# gpu-sim: the real lspci plus the NVIDIA devices in the fixture set
+F=${GPUSIM_FIXTURES:?}
+case " $* " in
+  *" -d 10de:"*) cat "$F/lspci-d10de.txt" ;;
+  *" -nn "*)     /usr/bin/lspci "$@"; cat "$F/lspci-nn.txt" ;;
+  *)             /usr/bin/lspci "$@"; cat "$F/lspci.txt" ;;
+esac

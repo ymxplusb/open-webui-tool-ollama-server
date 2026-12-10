@@ -1,0 +1,13 @@
+#!/bin/bash
+# gpu-sim: replays the fixture nvidia-smi output once the simulated driver is loaded
+F=${GPUSIM_FIXTURES:?}; ST=${GPUSIM_STATE:?}
+[ -e "$ST/loaded" ] || { echo "NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver."; exit 9; }
+echo "nvidia-smi $*" >> "$ST/calls"
+case "$*" in
+  "")   cat "$F/smi.txt" ;;
+  "-L") cat "$F/smi-L.txt" ;;
+  "--query-gpu=name,driver_version --format=csv,noheader") cat "$F/smi-q-name-driver.txt" ;;
+  --query-gpu=name,uuid,temperature.gpu,*--format=csv,noheader,nounits) cat "$F/smi-q-exporter.txt" ;;
+  "pmon -c 1") cat "$F/smi-pmon.txt" ;;
+  *) echo "gpu-sim: no fixture for: nvidia-smi $*" >&2; echo "UNKNOWN nvidia-smi $*" >> "$ST/calls"; exit 1 ;;
+esac

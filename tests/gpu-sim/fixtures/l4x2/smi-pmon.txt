@@ -1,0 +1,6 @@
+# gpu         pid   type     sm    mem    enc    dec    jpg    ofa    command 
+# Idx           #    C/G      %      %      %      %      %      %    name 
+    0       12345     C      -      -      -      -      -      -    llama-server   
+    1       12345     C      -      -      -      -      -      -    python         
+    1       12345     C      -      -      -      -      -      -    python         
+    1       12345     C      0      0      -      -      -      -    llama-server   

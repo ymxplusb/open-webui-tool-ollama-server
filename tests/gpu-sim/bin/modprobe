@@ -1,0 +1,8 @@
+#!/bin/bash
+# gpu-sim: "nvidia" loads only if apt resolved a module package for the RUNNING kernel, as on real hardware
+ST=${GPUSIM_STATE:?}; echo "modprobe $*" >> "$ST/calls"
+if [ "${1:-}" = nvidia ]; then
+  [ -e "$ST/apt-ok" ] && grep -q -- "-$(uname -r)\$" "$ST/apt-requested" && { touch "$ST/loaded"; exit 0; }
+  echo "modprobe: FATAL: Module nvidia not found in directory /lib/modules/$(uname -r)" >&2; exit 1
+fi
+exec /usr/sbin/modprobe "$@"
