@@ -1,0 +1,4 @@
+#!/bin/sh
+# Select Google's official SSH authorization-code flow in the remote terminal.
+export SSH_CONNECTION='127.0.0.1 30000 127.0.0.1 22'
+exec /usr/local/bin/agy "$@"

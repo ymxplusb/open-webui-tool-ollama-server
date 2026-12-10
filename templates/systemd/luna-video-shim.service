@@ -1,0 +1,21 @@
+#: OpenAI Videos API -> Luna ComfyUI LTX-2.5, for Open WebUI video generation.
+[Unit]
+Description=luna-video-shim (Open WebUI video generation on Luna2024 ComfyUI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=luna-video
+Group=luna-video
+EnvironmentFile=/etc/luna-video/env
+ExecStart=/usr/bin/python3 /opt/luna-video/luna_video_shim.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/opt/luna-video /etc/luna-video
+
+[Install]
+WantedBy=multi-user.target

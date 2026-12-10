@@ -1,0 +1,11 @@
+[Unit]
+Description=Relay Open WebUI to the isolated coding terminal
+Requires=openwebui-coding-terminal.service
+After=openwebui-coding-terminal.service
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=60s /run/owui-coding-terminal/terminal.sock
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX

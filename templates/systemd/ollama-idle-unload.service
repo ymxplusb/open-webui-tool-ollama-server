@@ -1,0 +1,8 @@
+[Unit]
+Description=Unload idle Ollama models (power saving)
+After=ollama.service
+
+[Service]
+Type=oneshot
+Environment=IDLE=${OLLAMA_IDLE_UNLOAD_SECONDS}
+ExecStart=/usr/local/sbin/ollama-idle-unload

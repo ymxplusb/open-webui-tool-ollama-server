@@ -1,0 +1,11 @@
+[Unit]
+Description=Open WebUI local SSH and file transfer endpoint
+After=network.target
+
+[Service]
+ExecStart=/usr/sbin/sshd -D -e -f /etc/ssh/openwebui-ops/sshd_config
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

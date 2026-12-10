@@ -1,0 +1,10 @@
+[Unit]
+Description=Check every 5 min for idle Ollama models
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,27 @@
+[Unit]
+Description=GB10 AI Metrics Exporter (GPU + Ollama)
+After=ollama.service network-online.target
+Wants=network-online.target
+# Never stop retrying: Restart=always with a 10 s gap.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=root
+ExecStart=/usr/bin/python3 /opt/gb10-ai-exporter/gb10_ai_exporter.py
+Restart=always
+RestartSec=10
+# The exporter pings WATCHDOG=1 only after a real GET of its own /health
+# succeeds and the collector is fresh; miss 60 s of pings and systemd kills it.
+WatchdogSec=60
+# SIGKILL rather than the default SIGABRT: no core dump for a hung exporter.
+WatchdogSignal=SIGKILL
+TimeoutStartSec=90
+TimeoutStopSec=15
+Environment=EXPORTER_PORT=9835
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/etc/default/gb10-ai-exporter
+
+[Install]
+WantedBy=multi-user.target

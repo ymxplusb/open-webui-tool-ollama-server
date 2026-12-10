@@ -1,0 +1,29 @@
+[Unit]
+Description=Kokoro-82M TTS (OpenAI-compatible /v1/audio/speech)
+After=network-online.target nvidia-persistenced.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kokoro
+Group=kokoro
+WorkingDirectory=/opt/kokoro/app
+Environment=USE_GPU=${KOKORO_USE_GPU}
+Environment=PYTHONPATH=/opt/kokoro/app:/opt/kokoro/app/api
+Environment=MODEL_DIR=src/models
+Environment=VOICES_DIR=src/voices/v1_0
+Environment=WEB_PLAYER_PATH=/opt/kokoro/app/web
+Environment=HOME=/opt/kokoro
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+Environment=CUDA_VISIBLE_DEVICES=${SPEECH_GPU_INDEX}
+ExecStart=/opt/kokoro/app/.venv/bin/uvicorn api.src.main:app --host 127.0.0.1 --port 8880
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

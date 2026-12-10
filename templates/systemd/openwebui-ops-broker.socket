@@ -1,0 +1,13 @@
+[Unit]
+Description=Private socket for Open WebUI Systems Admin
+
+[Socket]
+ListenStream=/srv/owui-ops-relay/run/broker.sock
+SocketUser=root
+SocketGroup=owui-ops-relay
+SocketMode=0660
+DirectoryMode=0750
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

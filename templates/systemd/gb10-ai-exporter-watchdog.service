@@ -1,0 +1,13 @@
+[Unit]
+Description=GB10 AI exporter watchdog (restart after 3 failed /metrics checks)
+After=gb10-ai-exporter.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/gb10-ai-exporter/gb10-ai-exporter-watchdog.sh
+Environment=WATCHDOG_FAIL_LIMIT=3
+Environment=WATCHDOG_STALE_SECONDS=120
+RuntimeDirectory=gb10-ai-exporter-watchdog
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=60

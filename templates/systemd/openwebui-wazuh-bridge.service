@@ -1,0 +1,21 @@
+[Unit]
+Description=Wazuh DevNet management OpenAPI/MCP tool server (read + write, wazuh-mcp = Wazuh administrator,)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wazuh-bridge
+Group=wazuh-bridge
+ExecStart=/usr/bin/python3 /opt/open-webui/wazuh-bridge.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

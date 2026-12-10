@@ -1,0 +1,8 @@
+[Unit]
+Description=Open WebUI coding terminal loopback connection
+
+[Socket]
+ListenStream=127.0.0.1:8128
+
+[Install]
+WantedBy=sockets.target

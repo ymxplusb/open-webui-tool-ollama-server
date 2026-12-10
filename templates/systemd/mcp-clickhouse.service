@@ -1,0 +1,28 @@
+# Secrets (CLICKHOUSE_PASSWORD = mcp_ro, CLICKHOUSE_MCP_AUTH_TOKEN) only in /etc/mcp-clickhouse/lake-mcp.env (root 0600, from Vault
+# creds/apps/clickhouse/chdl-1 #mcp_ro / #mcp_auth_token). TLS to ClickHouse verified against int-CL-CA.
+[Unit]
+Description=mcp-clickhouse v0.7.0 (ClickHouse lake MCP, loopback)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=10
+SuccessExitStatus=130 143
+ExecStartPre=-/usr/bin/docker rm -f mcp-clickhouse
+ExecStart=/usr/bin/docker run --rm --name mcp-clickhouse --network host --read-only --tmpfs /tmp:size=16m \
+  --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --pids-limit 256 --memory 512m \
+  --env-file /etc/mcp-clickhouse/lake-mcp.env \
+  -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 \
+  -e CLICKHOUSE_HOST=${CLICKHOUSE_HOST} -e CLICKHOUSE_PORT=${CLICKHOUSE_PORT} -e CLICKHOUSE_USER=${CLICKHOUSE_USER} \
+  -e CLICKHOUSE_SECURE=true -e CLICKHOUSE_VERIFY=true -e CLICKHOUSE_CA_CERT=/run/secrets/int-cl-ca.pem \
+  -e CLICKHOUSE_MCP_SERVER_TRANSPORT=http -e CLICKHOUSE_MCP_BIND_HOST=127.0.0.1 -e CLICKHOUSE_MCP_BIND_PORT=8000 \
+  -e CLICKHOUSE_MCP_QUERY_TIMEOUT=15 -e CLICKHOUSE_ALLOW_WRITE_ACCESS=false \
+  -v /usr/local/share/ca-certificates/owui-toolhost-ca.crt:/run/secrets/int-cl-ca.pem:ro \
+  local/mcp-clickhouse:${CLICKHOUSE_MCP_VERSION}
+ExecStop=/usr/bin/docker stop -t 20 mcp-clickhouse
+
+[Install]
+WantedBy=multi-user.target

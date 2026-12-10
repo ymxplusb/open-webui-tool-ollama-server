@@ -1,0 +1,6 @@
+# your deployment's inputs - never commit them
+toolhost.env
+toolhost.secrets
+toolhost.secrets.*
+!toolhost.secrets.example
+*.csr

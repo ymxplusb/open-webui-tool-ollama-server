@@ -1,0 +1,13 @@
+[Unit]
+Description=Private Google egress socket for Open WebUI Antigravity
+
+[Socket]
+ListenStream=/run/owui-antigravity-egress/proxy.sock
+SocketMode=0660
+SocketUser=root
+SocketGroup=owui-container-runtime
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

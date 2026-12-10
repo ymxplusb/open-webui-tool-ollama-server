@@ -1,0 +1,30 @@
+[Unit]
+Description=Open WebUI private Google Antigravity workspace
+Requires=docker.service openwebui-antigravity-egress.socket
+After=docker.service openwebui-antigravity-egress.socket
+
+[Service]
+ExecStartPre=/usr/bin/install -d -m 0770 -o root -g 10001 /run/owui-antigravity-terminal
+ExecStartPre=-/usr/bin/docker rm -f openwebui-antigravity
+ExecStartPre=/usr/bin/rm -f /run/owui-antigravity-terminal/terminal.sock
+ExecStart=/usr/bin/docker run --name openwebui-antigravity \
+  --network=none --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+  --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=512m --memory=3g --cpus=2 --pids-limit=256 \
+  --mount type=volume,src=openwebui-antigravity-workspace,dst=/home/coder \
+  --mount type=bind,src=/run/owui-antigravity-terminal,dst=/run/terminal-bridge \
+  --mount type=bind,src=/run/owui-antigravity-egress,dst=/run/antigravity-outbound,readonly \
+  --mount type=bind,src=/etc/openwebui-antigravity/api-key,dst=/run/terminal-api-key,readonly \
+  --mount type=bind,src=/etc/openwebui-antigravity/keyring-passphrase,dst=/run/keyring-passphrase,readonly \
+  -e OPEN_TERMINAL_API_KEY_FILE=/run/terminal-api-key \
+  -e OPEN_TERMINAL_CORS_ALLOWED_ORIGINS=${OPENWEBUI_URL} \
+  -e OPEN_TERMINAL_ENABLE_BROWSER=false -e OPEN_TERMINAL_ENABLE_DESKTOP=false \
+  -e OPEN_TERMINAL_ENABLE_NOTEBOOKS=false -e OPEN_TERMINAL_MAX_SESSIONS=3 \
+  -e OPEN_TERMINAL_EXECUTE_TIMEOUT=30 \
+  -e OPEN_TERMINAL_FILE_BROWSER_ROOT=/home/coder/workspace \
+  openwebui-antigravity:${AGY_VERSION}
+ExecStop=/usr/bin/docker stop -t 10 openwebui-antigravity
+Restart=on-failure
+RestartSec=4
+
+[Install]
+WantedBy=multi-user.target

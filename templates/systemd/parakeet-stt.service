@@ -1,0 +1,25 @@
+[Unit]
+Description=Parakeet TDT 0.6B v3 STT (OpenAI-compatible /v1/audio/transcriptions)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=parakeet
+Group=parakeet
+WorkingDirectory=/opt/parakeet
+Environment=HOME=/opt/parakeet
+Environment=CUDA_VISIBLE_DEVICES=${SPEECH_GPU_INDEX}
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+Environment=PORT=8881
+ExecStart=/opt/parakeet/venv/bin/python /opt/parakeet/parakeet_stt.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

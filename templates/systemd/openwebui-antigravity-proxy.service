@@ -1,0 +1,11 @@
+[Unit]
+Description=Relay Open WebUI to the private Antigravity terminal
+Requires=openwebui-antigravity.service
+After=openwebui-antigravity.service
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=60s /run/owui-antigravity-terminal/terminal.sock
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX

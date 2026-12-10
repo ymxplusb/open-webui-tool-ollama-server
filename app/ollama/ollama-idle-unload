@@ -1,0 +1,12 @@
+#!/bin/sh
+# Unload Ollama models after IDLE seconds without inference requests, even if a client
+# pinned them with keep_alive=-1 (CORTEX does). Health checks (/api/tags, /api/ps) do not count.
+IDLE="${IDLE:-1800}"
+now=$(date +%s)
+loaded=$(curl -sf -m 5 http://127.0.0.1:11434/api/ps | python3 -c "import json,sys;print(\" \".join(m[\"name\"] for m in json.load(sys.stdin).get(\"models\",[])))") || exit 0
+[ -z "$loaded" ] && exit 0
+last=$(journalctl -u ollama --since "-$((IDLE/60+10))min" -o short-unix --no-pager 2>/dev/null | grep -E "POST +\"?/api/(generate|chat|embed|embeddings)\"?" | grep -v "ollama-idle-unload" | tail -1 | cut -d. -f1)
+if [ -n "$last" ] && [ $((now-last)) -lt "$IDLE" ]; then exit 0; fi
+for m in $loaded; do
+  curl -sf -m 60 -A ollama-idle-unload http://127.0.0.1:11434/api/generate -d "{\"model\":\"$m\",\"keep_alive\":0}" >/dev/null && logger -t ollama-idle-unload "unloaded $m (idle >= ${IDLE}s)"
+done

@@ -1,0 +1,13 @@
+[Unit]
+Description=Restricted Google HTTPS proxy for Open WebUI Antigravity
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/openwebui-antigravity/google-proxy.py
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=128M
+TasksMax=48

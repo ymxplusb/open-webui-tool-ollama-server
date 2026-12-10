@@ -1,0 +1,13 @@
+[Unit]
+Description=Preload Ollama models into GPU memory
+After=ollama.service network-online.target
+Wants=ollama.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ollama-preload
+RemainAfterExit=yes
+TimeoutStartSec=1200
+
+[Install]
+WantedBy=multi-user.target

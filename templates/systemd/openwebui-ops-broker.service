@@ -1,0 +1,20 @@
+[Unit]
+Description=Open WebUI Systems Admin broker
+Requires=openwebui-ops-sshd.service
+After=openwebui-ops-sshd.service
+
+[Service]
+User=owui-ops-broker
+Group=owui-ops-broker
+ExecStart=/usr/bin/python3 /opt/openwebui-ops/broker.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+#@each OPS_REMOTE_IPS
+IPAddressAllow=${ITEM}/32
+#@end
+ReadWritePaths=/var/lib/openwebui-ops-broker /srv/openwebui-workspace/outgoing

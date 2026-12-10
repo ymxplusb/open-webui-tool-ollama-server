@@ -1,0 +1,21 @@
+[Unit]
+Description=Veeam VBR MCP server (container veeam-vbr-mcp, 127.0.0.1:8794)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=10
+ExecStartPre=-/usr/bin/docker rm -f veeam-vbr-mcp
+ExecStart=/usr/bin/docker run --rm --name veeam-vbr-mcp --network host --read-only --tmpfs /tmp:size=16m \
+  --cap-drop ALL --security-opt no-new-privileges --user 10001:10001 --pids-limit 256 --memory 512m \
+  --env-file /etc/veeam-mcp/runtime.env \
+  -v /etc/veeam-mcp/ca.pem:/etc/veeam-mcp/ca.pem:ro \
+  -v /etc/veeam-mcp/serve.py:/etc/veeam-mcp/serve.py:ro \
+  local/veeam-vbr-mcp:${VEEAM_MCP_COMMIT} /app/.venv/bin/python /etc/veeam-mcp/serve.py
+ExecStop=/usr/bin/docker stop -t 10 veeam-vbr-mcp
+
+[Install]
+WantedBy=multi-user.target
