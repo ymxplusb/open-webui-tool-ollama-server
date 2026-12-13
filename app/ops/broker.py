@@ -24,6 +24,71 @@ COMMON = ["-oBatchMode=yes", "-oIdentitiesOnly=yes", "-oStrictHostKeyChecking=ye
           "-oHostKeyAlgorithms=ssh-ed25519",
           "-oConnectTimeout=5", "-oGlobalKnownHostsFile=/dev/null", "-oClearAllForwardings=yes"]
 
+# OP #2516: "exec" runs a command or script on a fixed set of hosts as the owui-exec account (sudo on Linux,
+# local Administrator on Windows). The script travels on stdin, never on the command line. Every call is audited.
+# Targets come from /etc/openwebui-ops/broker.json, never from this file:
+#   "exec_targets": {"<name>": ["<address>", "linux"|"windows"]}, "exec_aliases": {"<other name>": "<name>"}
+# Each target needs the key KEYS/exec-<name>, its pinned host key in KEYS/exec-<name>-known-hosts and an owui-exec
+# account (Linux: NOPASSWD sudo, systemd 235 or newer). No "exec_targets" = the exec action is not offered.
+EXEC_TARGETS = {str(k).lower(): (v[0], v[1]) for k, v in (CONF.get("exec_targets") or {}).items()}
+EXEC_ALIASES = {str(k).lower(): str(v).lower() for k, v in (CONF.get("exec_aliases") or {}).items()}
+EXEC_REMOTE = {
+    # OP #2546: each request runs in its own transient systemd unit. RuntimeMaxSec stops every process of the request
+    # (background jobs, sudo children, setsid) when the limit passes, also when the SSH session or the broker is gone.
+    # Only that unit's control group is stopped; other requests and other jobs on the host are not touched.
+    "linux": "sudo -n systemd-run --quiet --collect --pipe --wait --unit=%(unit)s --uid=owui-exec "
+             "-p RuntimeMaxSec=%(max)d -p TimeoutStopSec=3 -p KillMode=control-group -p WorkingDirectory=~ /bin/bash -s",
+    "windows": 'powershell -NoProfile -NonInteractive -Command "$s=[Console]::In.ReadToEnd(); '
+               'try { Invoke-Expression $s; if ($LASTEXITCODE) { exit $LASTEXITCODE } } '
+               'catch { Write-Error $_; exit 1 }"',
+}
+EXEC_MAX_SCRIPT = 60000
+EXEC_MAX_OUT = 40000
+AUDIT = KEYS / "exec-audit.jsonl"
+
+def execute(req):
+    import time
+    import uuid
+    name = str(req.get("host", "")).strip().lower()
+    name = EXEC_ALIASES.get(name, name)
+    if not EXEC_TARGETS:
+        raise ValueError("Remote exec is not configured on this tool host")
+    if name not in EXEC_TARGETS:
+        raise ValueError("exec hosts: " + ", ".join(sorted(EXEC_TARGETS)))
+    script = req["command"]
+    if not isinstance(script, str) or not script.strip() or len(script.encode()) > EXEC_MAX_SCRIPT:
+        raise ValueError("command must be non-empty text up to %d bytes" % EXEC_MAX_SCRIPT)
+    limit = min(max(int(req.get("timeout", 30)), 1), 60)
+    address, kind = EXEC_TARGETS[name]
+    unit = "owui-exec-" + uuid.uuid4().hex[:12]
+    remote = EXEC_REMOTE[kind] % {"unit": unit, "max": limit + 2} if kind == "linux" else EXEC_REMOTE[kind]
+    argv = ["/usr/bin/ssh", "-T", "-F", "/dev/null", "-p", "22", *COMMON, host_key_file("exec-%s-known-hosts" % name),
+            "-i", str(KEYS / ("exec-" + name)), "owui-exec@" + address, remote]
+    started = time.time()
+    entry = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started)), "user": str(req.get("user", ""))[:128],
+             "host": name, "command": script}
+    if kind == "linux":
+        entry["unit"] = unit
+    try:
+        result = subprocess.run(argv, input=script.replace("\r\n", "\n") if kind == "linux" else script,
+                                capture_output=True, timeout=limit + 12, text=True, errors="replace")
+        code, out, err = result.returncode, result.stdout, result.stderr
+        if kind == "linux" and code and time.time() - started >= limit + 2:
+            code, err = 124, (err + "\ntimed out after %d s; every process of this request was stopped" % limit).strip()
+    except subprocess.TimeoutExpired as error:
+        code, out, err = 124, (error.stdout or ""), "timed out after %d s" % limit
+        if isinstance(out, bytes):
+            out = out.decode(errors="replace")
+    entry.update(exit_code=code, seconds=round(time.time() - started, 2), stdout_bytes=len(out), stderr_bytes=len(err))
+    fd = os.open(AUDIT, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    with os.fdopen(fd, "a") as log:
+        log.write(json.dumps(entry) + "\n")
+    print("exec host=%s user=%s exit=%s seconds=%s bytes=%d" % (name, entry["user"], code, entry["seconds"],
+          len(script)), flush=True)
+    return {"host": name, "exit_code": code,
+            "stdout": out[-EXEC_MAX_OUT:], "stderr": err[-EXEC_MAX_OUT // 4:],
+            "truncated": len(out) > EXEC_MAX_OUT or len(err) > EXEC_MAX_OUT // 4}
+
 def run(argv):
     result = subprocess.run(argv, capture_output=True, timeout=40, text=True)
     if result.returncode:
@@ -124,6 +189,8 @@ def transfer(action, name):
     return {"downloaded": name, "workspace_path": str(dest)}
 
 def dispatch(req):
+    if req.get("action") == "exec":
+        return execute(req)
     host = req.get("host")
     if host in SONAR_HOSTS:
         return sonarqube(req)
@@ -147,8 +214,8 @@ class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         self.connection.settimeout(5)
         try:
-            line = self.rfile.readline(4097)
-            if len(line) > 4096:
+            line = self.rfile.readline(131073)
+            if len(line) > 131072:
                 raise ValueError("Request too long")
             reply = dispatch(json.loads(line))
         except (KeyError, TypeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
